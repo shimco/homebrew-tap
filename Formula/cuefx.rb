@@ -1,23 +1,23 @@
 class Cuefx < Formula
   desc "Procedural, cut-accurate transitions and micro-SFX generator (CLI + MCP)"
   homepage "https://github.com/shimco/cuefx"
-  version "0.1.1"
+  version "0.1.2"
   license any_of: ["MIT", "Apache-2.0"]
 
   on_macos do
     if Hardware::CPU.arm?
-      url "https://github.com/shimco/cuefx/releases/download/v0.1.1/cuefx_darwin_arm64.tar.gz"
-      sha256 "03fa4d43ab725b82cda6e918293c13f357c3e7037e03c9f1a4136024bbb0a2c6"
+      url "https://github.com/shimco/cuefx/releases/download/v0.1.2/cuefx_darwin_arm64.tar.gz"
+      sha256 "891ee214461fecc7af8836687df3f11075827db8059a18fe90290ceb67b9e6c9"
     else
-      url "https://github.com/shimco/cuefx/releases/download/v0.1.1/cuefx_darwin_amd64.tar.gz"
-      sha256 "f50cc3683cf41da8961af32ac340f3444ee9d888c173c823b7754b898300bf31"
+      url "https://github.com/shimco/cuefx/releases/download/v0.1.2/cuefx_darwin_amd64.tar.gz"
+      sha256 "591f7855d54ec223ec37b30cb5f3aa984cdb7629cbf4e8bbd1e78aa90fb15470"
     end
   end
 
   on_linux do
     if Hardware::CPU.intel?
-      url "https://github.com/shimco/cuefx/releases/download/v0.1.1/cuefx_linux_amd64.tar.gz"
-      sha256 "f8482251ace5e4cc2519a4288547fede7534e37b6b5214f3b9d2b843f30e2cb6"
+      url "https://github.com/shimco/cuefx/releases/download/v0.1.2/cuefx_linux_amd64.tar.gz"
+      sha256 "48c41a5d30c044b1ec3915b6e59614aad4654a938b3fb04bb6a59854b511c1c9"
     end
   end
 
@@ -28,6 +28,6 @@ class Cuefx < Formula
 
   test do
     system "#{bin}/cuefx", "--version"
-    assert_match "Whip Whoosh", shell_output("#{bin}/cuefx preset list #{pkgshare}/presets")
+    assert_match "Whip Whoosh", shell_output("#{bin}/cuefx preset list")
   end
 end

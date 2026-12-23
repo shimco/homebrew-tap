@@ -1,23 +1,23 @@
 class Soundbed < Formula
   desc "Procedural ambient, lo-fi, and evolving binaural sound bed generator (CLI + MCP)"
   homepage "https://github.com/shimco/soundbed"
-  version "0.1.1"
+  version "0.1.2"
   license any_of: ["MIT", "Apache-2.0"]
 
   on_macos do
     if Hardware::CPU.arm?
-      url "https://github.com/shimco/soundbed/releases/download/v0.1.1/soundbed_darwin_arm64.tar.gz"
-      sha256 "0abe96f19b566f31b3adb8386eda6e1a2fc392705912991342c74cdb687e4d45"
+      url "https://github.com/shimco/soundbed/releases/download/v0.1.2/soundbed_darwin_arm64.tar.gz"
+      sha256 "be0aae254d01641516fd0fc8df14097ad94bae610a43448d666b32b383ab6778"
     else
-      url "https://github.com/shimco/soundbed/releases/download/v0.1.1/soundbed_darwin_amd64.tar.gz"
-      sha256 "5fd048e02d8115e8d4f392b8920a9693527adac6e79913c86953a7ed043ea1dc"
+      url "https://github.com/shimco/soundbed/releases/download/v0.1.2/soundbed_darwin_amd64.tar.gz"
+      sha256 "73ca73babf78a874b5b23bfabd4a45cbd16a416ef4b505899be30534e9ce0f34"
     end
   end
 
   on_linux do
     if Hardware::CPU.intel?
-      url "https://github.com/shimco/soundbed/releases/download/v0.1.1/soundbed_linux_amd64.tar.gz"
-      sha256 "c47b2cc17d89c03f8eed0f5f18f7fd670a572f368c0c45a2f17b0bfce945b13e"
+      url "https://github.com/shimco/soundbed/releases/download/v0.1.2/soundbed_linux_amd64.tar.gz"
+      sha256 "b858c78cdce9a422f4a7e87805ccd5d58eb2d54a04a28476f7106a67c463c399"
     end
   end
 
@@ -28,6 +28,6 @@ class Soundbed < Formula
 
   test do
     system "#{bin}/soundbed", "--version"
-    assert_match "Rain on Glass", shell_output("#{bin}/soundbed preset list #{pkgshare}/presets")
+    assert_match "Rain on Glass", shell_output("#{bin}/soundbed preset list")
   end
 end
