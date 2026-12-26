@@ -1,0 +1,131 @@
+---
+name: Update Formulas
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    name: Sync latest releases into Formula/
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout tap
+        uses: actions/checkout@v4
+
+      - name: Check latest releases and update formulas
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import re
+          import subprocess
+          import urllib.request
+          from pathlib import Path
+
+          REPOS = [
+              ("soundbed", "shimco/soundbed", "Formula/soundbed.rb", {
+                  "darwin_arm64": "soundbed_darwin_arm64.tar.gz",
+                  "darwin_amd64": "soundbed_darwin_amd64.tar.gz",
+                  "linux_amd64": "soundbed_linux_amd64.tar.gz",
+              }),
+              ("cuefx", "shimco/cuefx", "Formula/cuefx.rb", {
+                  "darwin_arm64": "cuefx_darwin_arm64.tar.gz",
+                  "darwin_amd64": "cuefx_darwin_amd64.tar.gz",
+                  "linux_amd64": "cuefx_linux_amd64.tar.gz",
+              }),
+              ("meshbeacon", "shimco/meshbeacon", "Formula/meshbeacon.rb", {
+                  "darwin_arm64": "meshbeacon_darwin_arm64.tar.gz",
+                  "darwin_amd64": "meshbeacon_darwin_amd64.tar.gz",
+                  "linux_arm64": "meshbeacon_linux_arm64.tar.gz",
+                  "linux_amd64": "meshbeacon_linux_amd64.tar.gz",
+              }),
+          ]
+
+          def fetch_json(url: str) -> dict:
+              req = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "shimco-homebrew-tap"})
+              with urllib.request.urlopen(req, timeout=20) as resp:
+                  return json.loads(resp.read().decode("utf-8"))
+
+          def fetch_text(url: str) -> str:
+              req = urllib.request.Request(url, headers={"User-Agent": "shimco-homebrew-tap"})
+              with urllib.request.urlopen(req, timeout=20) as resp:
+                  return resp.read().decode("utf-8")
+
+          updated = []
+          for name, repo, formula_path, assets_map in REPOS:
+              path = Path(formula_path)
+              if not path.exists():
+                  continue
+              content = path.read_text(encoding="utf-8")
+              m = re.search(r'version\s+"([^"]+)"', content)
+              if not m:
+                  print(f"[skip] {name}: no version line found")
+                  continue
+              cur_ver = m.group(1)
+
+              rel = fetch_json(f"https://api.github.com/repos/{repo}/releases/latest")
+              tag = rel.get("tag_name", "")
+              latest_ver = tag.lstrip("v")
+              if not latest_ver or latest_ver == cur_ver:
+                  print(f"[ok] {name}: already at {cur_ver}")
+                  continue
+
+              assets = {a["name"]: a["browser_download_url"] for a in rel.get("assets", [])}
+              shas = {}
+
+              # Support either per-asset `.sha256` files or a combined `checksums.txt`.
+              checksums_text = ""
+              if "checksums.txt" in assets:
+                  checksums_text = fetch_text(assets["checksums.txt"])
+
+              missing = False
+              for key, fname in assets_map.items():
+                  if fname not in assets:
+                      print(f"[skip] {name} {latest_ver}: missing asset {fname}")
+                      missing = True
+                      break
+                  sha_fname = f"{fname}.sha256"
+                  if sha_fname in assets:
+                      shas[fname] = fetch_text(assets[sha_fname]).strip().split()[0]
+                  elif checksums_text:
+                      hit = re.search(rf"([0-9a-fA-F]{{64}})\s+\*?{re.escape(fname)}\b", checksums_text)
+                      if not hit:
+                          print(f"[skip] {name} {latest_ver}: missing sha256 for {fname}")
+                          missing = True
+                          break
+                      shas[fname] = hit.group(1).lower()
+                  else:
+                      print(f"[skip] {name} {latest_ver}: no checksum source found")
+                      missing = True
+                      break
+              if missing:
+                  continue
+
+              new_content = re.sub(r'(version\s+")[^"]+(")', rf'\g<1>{latest_ver}\2', content, count=1)
+              new_content = re.sub(r'(/releases/download/)v?[^/]+/', rf'\g<1>{tag}/', new_content)
+              for fname, sha in shas.items():
+                  pattern = rf'(url\s+"[^"]*{re.escape(fname)}"\s*\n\s*sha256\s+")[0-9a-fA-F]{{64}}(")'
+                  new_content = re.sub(pattern, rf'\g<1>{sha}\2', new_content)
+
+              if new_content != content:
+                  path.write_text(new_content, encoding="utf-8")
+                  subprocess.run(["ruby", "-c", str(path)], check=True)
+                  updated.append(f"{name} {cur_ver} -> {latest_ver}")
+                  print(f"[updated] {name}: {cur_ver} -> {latest_ver}")
+
+          if updated:
+              subprocess.run(["git", "config", "user.name", "github-actions[bot]"], check=True)
+              subprocess.run(["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"], check=True)
+              subprocess.run(["git", "add", "Formula/"], check=True)
+              msg = "chore: auto-update " + ", ".join(updated)
+              subprocess.run(["git", "commit", "-m", msg], check=True)
+              subprocess.run(["git", "push"], check=True)
+          else:
+              print("No formula updates needed.")
+          PY
